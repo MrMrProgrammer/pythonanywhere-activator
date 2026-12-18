@@ -1,141 +1,155 @@
 # PythonAnywhere Activator
 
-Automatically logs into one or multiple **PythonAnywhere** accounts and
-extends web apps for one more month using Selenium.
+Automatically logs into one or more **PythonAnywhere** accounts and extends
+their web apps using Playwright and its bundled Chromium browser.
 
-It also sends a daily execution report via **ntfy** showing which
-accounts succeeded or failed.
+No Selenium server, ChromeDriver, or Docker is required. Each run processes the
+configured accounts, prints a report, and can optionally send it through
+[ntfy](https://ntfy.sh/).
 
 ------------------------------------------------------------------------
 
-## 🚀 Features
+## 🔀 Available versions
 
--   Login to multiple PythonAnywhere accounts
--   Extend web apps automatically
--   Handles failures per account (won't stop on errors)
--   Sends execution report via `ntfy.sh`
--   Designed to run daily (e.g., with cron)
--   Uses Dockerized Selenium Chrome
+This repository keeps both implementations on separate branches:
+
+- `playwright-version` — the Playwright implementation described in this README.
+- `main` — the Selenium implementation.
+
+Switch branches with:
+
+```bash
+git switch main               # Selenium
+git switch playwright-version # Playwright
+```
+
+------------------------------------------------------------------------
+
+## ✨ Features
+
+- Logs into multiple PythonAnywhere accounts
+- Extends each account's web app
+- Continues processing if one account fails
+- Prints a success and failure report; optionally sends it via ntfy
+- Runs Chromium headlessly on a server
+- Starts with one command: `./run.sh`
 
 ------------------------------------------------------------------------
 
 ## 🧰 Requirements
 
--   Python 3.10+
--   Docker
--   Google Chrome Selenium container
--   Python dependencies:
-    -   selenium
-    -   python-dotenv
-    -   requests
+- Linux
+- Python 3.10 or newer
+- Network access for the initial Playwright setup and PythonAnywhere
+- Chromium system libraries (see [Troubleshooting](#-troubleshooting) if needed)
+
+Playwright downloads and runs its own Chromium browser. You do not need to
+install Google Chrome or ChromeDriver separately.
 
 ------------------------------------------------------------------------
 
-## 📦 Installation
+## ⚙️ Configure
 
-### Clone the repository
+Copy the example environment file and add your account credentials:
 
-``` bash
-git clone https://github.com/MrMrProgrammer/pythonanywhere-activator.git
-cd pythonanywhere-activator
+```bash
+cp .env.example .env
 ```
 
-### Create virtual environment
+Set `ACCOUNTS` to a JSON array. Add an object for every account:
 
-``` bash
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+```dotenv
+ACCOUNTS='[{"username":"user1","password":"pass1"},{"username":"user2","password":"pass2"}]'
+DOMAIN=https://www.pythonanywhere.com
+TOPIC=your-private-ntfy-topic
+WAIT_TIMEOUT_MS=20000
+HEADLESS=true
+SLOW_MO_MS=0
 ```
 
+`TOPIC` is optional. When empty, the report is printed locally and no ntfy
+request is made. Keep `.env` private; it contains your account passwords.
+
 ------------------------------------------------------------------------
 
-## 🐳 Start Selenium
+## ▶️ Run with one command
 
-Run Selenium Chrome container:
+From the project directory, run:
 
-``` bash
-docker run -d \
-  --name selenium-chrome \
-  -p 4444:4444 \
-  -p 7900:7900 \
-  -e SE_VNC_PASSWORD=your_strong_password \
-  selenium/standalone-chrome
+```bash
+./run.sh
 ```
 
-### 🔐 Changing the Default VNC Password
-
-By default, Selenium images use a predefined VNC password.
-
-You can (and should) change it using:
-
-    -e SE_VNC_PASSWORD=your_strong_password
-
-Then access the VNC viewer at:
-
-    http://localhost:7900
-
-and use your custom password.
-
-### Selenium WebDriver Endpoint
-
-    http://localhost:4444/wd/hub
-------------------------------------------------------------------------
-
-## ⚙️ Environment Configuration
-
-Create a `.env` file:
-
-    ACCOUNTS=[{"username":"user1","password":"pass1"}]
-    DOMAIN=https://www.pythonanywhere.com
-    SELENIUM_REMOTE_URL=http://localhost:4444/wd/hub
-    TOPIC=your-ntfy-topic
-
-For multiple accounts:
-
-    ACCOUNTS=[{"username":"user1","password":"pass1"},{"username":"user2","password":"pass2"}]
+On the first run, this command creates the `venv` environment, installs the
+Python requirements and downloads Chromium, then runs the activator. Later
+runs use the installed environment and only reinstall Python requirements if
+`requirements.txt` changes.
 
 ------------------------------------------------------------------------
 
-## ▶️ Run
+## 🖥️ Watch the browser while testing
 
-``` bash
-python script.py
+To see Chromium's window, run the script directly on a computer with a desktop
+session. Set these values in `.env` temporarily:
+
+```dotenv
+HEADLESS=false
+SLOW_MO_MS=500
+```
+
+Then run `./run.sh`. Restore `HEADLESS=true` and `SLOW_MO_MS=0` for a headless
+server run.
+
+------------------------------------------------------------------------
+
+## 📅 Schedule a monthly run
+
+To run at 08:00 on the first day of every month, edit the paths below and add
+the line with `crontab -e`:
+
+```cron
+0 8 1 * * cd /path/to/pythonanywhere-activator && ./run.sh >> /path/to/pythonanywhere-activator/activator.log 2>&1
+```
+
+You can also run it manually with one command:
+
+```bash
+cd /path/to/pythonanywhere-activator && ./run.sh
 ```
 
 ------------------------------------------------------------------------
 
-## 📬 Report Example
+## 📬 Report example
 
-    PythonAnywhere Activator Report
+```text
+PythonAnywhere Activator Report
 
-    ⏰ 2026-02-12 08:00
+⏰ 2026-02-12 08:00
 
-    Success: 1
-    Failed: 1
+Success: 1
+Failed: 1
 
-    AccountOne ✅
-    AccountTwo ❌
+AccountOne ✅
+AccountTwo ❌
+```
 
 ------------------------------------------------------------------------
 
-## ⏰ Cron (Daily Run)
+## 🛠️ Troubleshooting
 
-``` bash
-0 8 * * * /path/to/venv/bin/python /path/to/script.py
+If Chromium reports missing Linux libraries, install them once with:
+
+```bash
+sudo ./venv/bin/playwright install-deps chromium
 ```
+
+Then run `./run.sh` again. Check the console output or `activator.log` for
+account-specific login or extension errors.
 
 ------------------------------------------------------------------------
 
 ## 🔐 Security
 
--   Never commit credentials
--   Use `.env` and `.gitignore`
--   Enable 2FA on PythonAnywhere
-
-------------------------------------------------------------------------
-
-## 📄 Disclaimer
-
-Not affiliated with PythonAnywhere.\
-Use at your own risk.
+- Store passwords only in `.env` or another protected environment source.
+- Use a private, hard-to-guess ntfy topic.
+- This project is not affiliated with PythonAnywhere.
